@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "Case": {
+      "title": "Legal Case",
+      "description": "Represents a legal case document and its metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "processing", "completed", "error"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "content", "status", "createdAt"]
+    },
+    "Analysis": {
+      "title": "Legal Analysis",
+      "description": "The output of the AI agent pipeline",
+      "type": "object",
+      "properties": {
+        "caseId": { "type": "string" },
+        "userId": { "type": "string" },
+        "summary": { "type": "string" },
+        "facts": { "type": "array", "items": { "type": "string" } },
+        "issues": { "type": "array", "items": { "type": "string" } },
+        "arguments": {
+          "type": "object",
+          "properties": {
+            "petitioner": { "type": "array", "items": { "type": "string" } },
+            "respondent": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "precedents": { "type": "array", "items": { "type": "string" } },
+        "statutes": { "type": "array", "items": { "type": "string" } },
+        "recommendations": { "type": "array", "items": { "type": "string" } },
+        "citations": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["caseId", "userId", "summary", "createdAt"]
+    },
+    "User": {
+      "title": "User Profile",
+      "description": "User information and settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    }
+  },
+  "firestore": {
+    "/cases/{caseId}": {
+      "schema": "Case",
+      "description": "Collection of legal cases"
+    },
+    "/analyses/{analysisId}": {
+      "schema": "Analysis",
+      "description": "Collection of legal analyses"
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    }
+  }
+}

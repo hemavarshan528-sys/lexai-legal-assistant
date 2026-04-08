@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (UID)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string
+    //   - photoURL: string
+    //   - createdAt: timestamp
+    //
+    // Collection: cases
+    // Document ID: caseId
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required)
+    //   - content: string (required)
+    //   - status: string (required, enum: pending, processing, completed, error)
+    //   - createdAt: timestamp
+    //   - updatedAt: timestamp
+    //
+    // Collection: analyses
+    // Document ID: analysisId
+    // Fields:
+    //   - caseId: string (required)
+    //   - userId: string (required)
+    //   - summary: string (required)
+    //   - facts: list (strings)
+    //   - issues: list (strings)
+    //   - arguments: map (petitioner: list, respondent: list)
+    //   - precedents: list (strings)
+    //   - statutes: list (strings)
+    //   - recommendations: list (strings)
+    //   - citations: list (strings)
+    //   - createdAt: timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid == request.auth.uid &&
+             isValidEmail(data.email) &&
+             data.uid.size() < 128 &&
+             data.email.size() < 256;
+    }
+
+    function isValidCase(data) {
+      return data.keys().hasAll(['userId', 'title', 'content', 'status', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 500 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 1000000 &&
+             data.status in ['pending', 'processing', 'completed', 'error'];
+    }
+
+    function isValidAnalysis(data) {
+      return data.keys().hasAll(['caseId', 'userId', 'summary', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.summary is string && data.summary.size() > 0;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if isOwner(userId) && isValidUser(request.resource.data);
+      allow delete: if false; // Users cannot delete their profiles for audit
+    }
+
+    match /cases/{caseId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidCase(request.resource.data);
+      allow update: if isDocOwner() && isValidCase(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    match /analyses/{analysisId} {
+      allow read: if isDocOwner();
+      allow create: if isAuthenticated() && isValidAnalysis(request.resource.data);
+      allow update: if isDocOwner() && isValidAnalysis(request.resource.data);
+      allow delete: if isDocOwner();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
